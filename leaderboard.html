@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -15,7 +16,7 @@
 <header>
 
     <div class="logo">
-        🧠 QuizNova
+        🧩 QuizNova
     </div>
 
     <nav>
@@ -65,11 +66,7 @@ function loadLeaderboard() {
         .then(function(response) {
 
             if (!response.ok) {
-
-                throw new Error(
-                    "Leaderboard could not be loaded"
-                );
-
+                throw new Error("Leaderboard could not be loaded");
             }
 
             return response.json();
@@ -78,71 +75,82 @@ function loadLeaderboard() {
 
         .then(function(players) {
 
-            let currentUserBest = null;
+            if (!Array.isArray(players) || players.length === 0) {
 
-            if (currentUserId) {
+                leaderboardElement.innerHTML = `
+                    <h2>No scores yet</h2>
+                    <p>Be the first to take a quiz!</p>
+                `;
 
-                currentUserBest =
-                    players.find(function(player) {
+                myBestScoreElement.innerHTML = "";
 
-                        return player.id === currentUserId;
-
-                    });
-
+                return;
             }
+
+
+            const currentUserBest =
+                players.find(function(player) {
+
+                    return Number(player.id) === currentUserId;
+
+                });
+
 
             if (currentUserBest) {
 
                 myBestScoreElement.innerHTML = `
                     <div class="my-score">
+
                         <h2>⭐ Your Best Score</h2>
 
                         <p>
+                            Category:
+                            ${currentUserBest.category || "Unknown"}
+                        </p>
+
+                        <p>
+                            Difficulty:
+                            ${currentUserBest.difficulty || "Not recorded"}
+                        </p>
+
+                        <p>
+                            Score:
                             ${currentUserBest.score}/${currentUserBest.total}
-                            (${currentUserBest.percentage}%)
                         </p>
-                    </div>
-                `;
-
-            } else {
-
-                myBestScoreElement.innerHTML = `
-                    <div class="my-score">
-                        <h2>⭐ Your Best Score</h2>
 
                         <p>
-                            You haven't completed a quiz yet.
+                            Percentage:
+                            ${currentUserBest.percentage}%
                         </p>
+
                     </div>
                 `;
 
             }
 
+            else {
 
-            if (players.length === 0) {
-
-                leaderboardElement.innerHTML = `
-                    <h2>🏆 No scores yet</h2>
-                    <p>
-                        Be the first to take a quiz!
-                    </p>
-                `;
-
-                return;
+                myBestScoreElement.innerHTML = "";
 
             }
 
 
             leaderboardElement.innerHTML = `
+
                 <div class="leaderboard-row heading">
 
                     <span>Rank</span>
 
                     <span>Player</span>
 
+                    <span>Category</span>
+
+                    <span>Difficulty</span>
+
                     <span>Score</span>
 
                 </div>
+
             `;
 
 
@@ -153,21 +161,15 @@ function loadLeaderboard() {
                 let medal = "";
 
                 if (rank === 1) {
-
                     medal = "🥇";
-
                 }
 
                 else if (rank === 2) {
-
                     medal = "🥈";
-
                 }
 
                 else if (rank === 3) {
-
                     medal = "🥉";
-
                 }
 
 
@@ -181,6 +183,14 @@ function loadLeaderboard() {
 
                         <span>
                             ${player.name || "Player"}
+                        </span>
+
+                        <span>
+                            ${player.category || "Unknown"}
+                        </span>
+
+                        <span>
+                            ${player.difficulty || "Not recorded"}
                         </span>
 
                         <span>

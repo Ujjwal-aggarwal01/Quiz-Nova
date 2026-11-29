@@ -1,8 +1,8 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-
     <meta charset="UTF-8">
 
     <meta
@@ -13,7 +13,6 @@
     <title>QuizNova - Result</title>
 
     <link rel="stylesheet" href="style.css">
-
 </head>
 
 <body>
@@ -34,21 +33,17 @@
 
     <p id="saveMessage"></p>
 
-
     <button onclick="restartQuiz()">
         🔄 Restart Quiz
     </button>
-
 
     <button onclick="chooseAnotherQuiz()">
         📚 Choose Another Quiz
     </button>
 
-
     <button onclick="viewLeaderboard()">
         🏆 View Leaderboard
     </button>
-
 
     <button onclick="goHome()">
         🏠 Back to Home
@@ -56,206 +51,137 @@
 
 </div>
 
-
 <script>
 
 const isLoggedIn =
     localStorage.getItem("isLoggedIn");
 
-
 if (isLoggedIn !== "true") {
 
-    alert(
-        "Please login first."
-    );
+    alert("Please login first.");
 
-    window.location.href =
-        "login.html";
-
+    window.location.href = "login.html";
 }
 
-
 const userName =
-    localStorage.getItem(
-        "userName"
-    );
-
+    localStorage.getItem("userName");
 
 const userId =
-    localStorage.getItem(
-        "userId"
-    );
-
+    localStorage.getItem("userId");
 
 const score =
-    Number(
-        localStorage.getItem("score")
-    ) || 0;
-
+    Number(localStorage.getItem("score")) || 0;
 
 const total =
-    Number(
-        localStorage.getItem(
-            "totalQuestions"
-        )
-    ) || 0;
-
+    Number(localStorage.getItem("totalQuestions")) || 0;
 
 const category =
-    localStorage.getItem(
-        "category"
-    ) ||
-    localStorage.getItem(
-        "quizCategory"
-    ) ||
+    localStorage.getItem("category") ||
+    localStorage.getItem("quizCategory") ||
     "";
 
+const difficulty =
+    localStorage.getItem("selectedDifficulty") || "";
 
-document.getElementById(
-    "playerName"
-).textContent =
-    "Well done, " +
-    (userName || "Player") +
-    "!";
+document.getElementById("playerName").textContent =
+    "Well done, " + (userName || "Player") + "!";
 
-
-document.getElementById(
-    "finalScore"
-).textContent =
+document.getElementById("finalScore").textContent =
     score + "/" + total;
 
-
 let percentage = 0;
-
 
 if (total > 0) {
 
     percentage =
-        Math.round(
-            (score / total) * 100
-        );
-
+        Math.round((score / total) * 100);
 }
 
-
-document.getElementById(
-    "percentage"
-).textContent =
-    "Percentage: " +
-    percentage +
-    "%";
-
+document.getElementById("percentage").textContent =
+    "Percentage: " + percentage + "%";
 
 let message = "";
 
-
 if (percentage >= 80) {
 
-    message =
-        "🏆 Excellent Performance!";
+    message = "🏆 Excellent Performance!";
 
 }
 
 else if (percentage >= 60) {
 
-    message =
-        "👏 Great Job!";
+    message = "👏 Great Job!";
 
 }
 
 else if (percentage >= 40) {
 
-    message =
-        "👍 Good Attempt!";
+    message = "👍 Good Attempt!";
 
 }
 
 else {
 
-    message =
-        "💪 Keep Practicing!";
-
+    message = "💪 Keep Practicing!";
 }
 
-
-document.getElementById(
-    "message"
-).textContent =
+document.getElementById("message").textContent =
     message;
-
 
 
 async function saveQuizAttempt() {
 
     const saveMessage =
-        document.getElementById(
-            "saveMessage"
-        );
-
+        document.getElementById("saveMessage");
 
     if (!userId) {
 
-        console.log(
-            "User ID not found."
-        );
+        console.log("User ID not found.");
+
+        saveMessage.textContent =
+            "⚠️ User information not found.";
 
         return;
-
     }
 
+    if (!category || !difficulty) {
 
-    if (!category) {
+        console.log("Quiz category or difficulty not found.");
 
-        console.log(
-            "Quiz category not found."
-        );
+        saveMessage.textContent =
+            "⚠️ Quiz information is missing.";
 
         return;
-
     }
-
 
     try {
 
         const response =
-            await fetch(
-                "/api/quiz-attempt",
-                {
+            await fetch("/api/quiz-attempt", {
 
-                    method:
-                        "POST",
+                method: "POST",
 
-                    headers: {
+                headers: {
+                    "Content-Type": "application/json"
+                },
 
-                        "Content-Type":
-                            "application/json"
+                body: JSON.stringify({
 
-                    },
+                    userId: Number(userId),
 
-                    body:
-                        JSON.stringify({
+                    category: category,
 
-                            userId:
-                                Number(userId),
+                    difficulty: difficulty,
 
-                            category:
-                                category,
+                    score: score,
 
-                            score:
-                                score,
+                    totalQuestions: total
 
-                            totalQuestions:
-                                total
+                })
 
-                        })
+            });
 
-                }
-            );
-
-
-        const data =
-            await response.json();
-
+        const data = await response.json();
 
         if (response.ok) {
 
@@ -264,14 +190,10 @@ async function saveQuizAttempt() {
                 currentAttempt
             );
 
-
             saveMessage.textContent =
                 "✅ Result saved successfully.";
 
-
-            console.log(
-                data.message
-            );
+            console.log(data.message);
 
         }
 
@@ -280,10 +202,7 @@ async function saveQuizAttempt() {
             saveMessage.textContent =
                 "⚠️ Result could not be saved.";
 
-
-            console.log(
-                data.message
-            );
+            console.log(data.message);
 
         }
 
@@ -293,7 +212,6 @@ async function saveQuizAttempt() {
 
         saveMessage.textContent =
             "⚠️ Unable to save result.";
-
 
         console.log(
             "Save result error:",
@@ -305,62 +223,40 @@ async function saveQuizAttempt() {
 }
 
 
-
 const currentAttempt =
-    sessionStorage.getItem(
-        "currentAttempt"
-    );
-
+    sessionStorage.getItem("currentAttempt");
 
 const savedAttempt =
-    sessionStorage.getItem(
-        "savedAttempt"
-    );
+    sessionStorage.getItem("savedAttempt");
 
-
-if (
-    currentAttempt !== savedAttempt
-) {
+if (currentAttempt && currentAttempt !== savedAttempt) {
 
     saveQuizAttempt();
 
 }
 
 
-
 function restartQuiz() {
 
-    window.location.href =
-        "quiz.html";
-
+    window.location.href = "quiz.html";
 }
-
 
 function chooseAnotherQuiz() {
 
-    window.location.href =
-        "category.html";
-
+    window.location.href = "category.html";
 }
-
 
 function viewLeaderboard() {
 
-    window.location.href =
-        "leaderboard.html";
-
+    window.location.href = "leaderboard.html";
 }
-
 
 function goHome() {
 
-    window.location.href =
-        "index.html";
-
+    window.location.href = "index.html";
 }
 
 </script>
 
 </body>
-
 </html>

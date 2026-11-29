@@ -16,7 +16,9 @@ const requiredEnv = [
     "DB_HOST",
     "DB_USER",
     "DB_PASSWORD",
-    "DB_NAME", "DB_PORT", "DB_SSL_CA"
+    "DB_NAME",
+    "DB_PORT",
+    "DB_SSL_CA"
 ];
 
 const missingEnv = requiredEnv.filter(function(key) {
@@ -111,46 +113,94 @@ app.get("/", function(req, res) {
     res.sendFile(path.join(__dirname, "index.html"));
 });
 
-app.get("/api/questions/:category", function(req, res) {
-    const category = req.params.category;
+// GET QUESTIONS BY CATEGORY AND OPTIONAL DIFFICULTY
 
-    const sql = `
-        SELECT
-            question,
-            option1,
-            option2,
-            option3,
-            option4,
-            answer
-        FROM questions
-        WHERE category = ?
-    `;
+app.get(
+    [
+        "/api/questions/:category",
+        "/api/questions/:category/:difficulty"
+    ],
+    function(req, res) {
+        const category = req.params.category;
+        const difficulty = req.params.difficulty;
 
-    queryDatabase(sql, [category], function(error, rows) {
-        if (error) {
-            return databaseError(
-                res,
-                error,
-                "Unable to load questions"
-            );
+        const allowedCategories = [
+            "math",
+            "programming",
+            "ds",
+            "gk"
+        ];
+
+        const allowedDifficulties = [
+            "Basic",
+            "Medium",
+            "Advanced"
+        ];
+
+        if (!allowedCategories.includes(category)) {
+            return res.status(400).json({
+                message: "Invalid category"
+            });
         }
 
-        const questions = rows.map(function(row) {
-            return {
-                question: row.question,
-                options: [
-                    row.option1,
-                    row.option2,
-                    row.option3,
-                    row.option4
-                ],
-                answer: row.answer
-            };
-        });
+        if (
+            difficulty &&
+            !allowedDifficulties.includes(difficulty)
+        ) {
+            return res.status(400).json({
+                message: "Invalid difficulty"
+            });
+        }
 
-        res.json(questions);
-    });
-});
+        let sql = `
+            SELECT
+                question,
+                option1,
+                option2,
+                option3,
+                option4,
+                answer,
+                difficulty
+            FROM questions
+            WHERE category = ?
+        `;
+
+        const params = [category];
+
+        if (difficulty) {
+            sql += " AND difficulty = ?";
+            params.push(difficulty);
+        }
+
+        queryDatabase(sql, params, function(error, rows) {
+            if (error) {
+                return databaseError(
+                    res,
+                    error,
+                    "Unable to load questions"
+                );
+            }
+
+            const questions = rows.map(function(row) {
+                return {
+                    question: row.question,
+                    options: [
+                        row.option1,
+                        row.option2,
+                        row.option3,
+                        row.option4
+                    ],
+                    answer: row.answer,
+                    difficulty: row.difficulty
+                };
+            });
+
+            res.json(questions);
+        });
+    }
+);
+
+// USER SIGNUP
 
 app.post("/api/signup", async function(req, res) {
     const name = req.body.name;
@@ -202,6 +252,8 @@ app.post("/api/signup", async function(req, res) {
         });
     }
 });
+
+// USER LOGIN
 
 app.post("/api/login", function(req, res) {
     const email = req.body.email;
@@ -266,17 +318,38 @@ app.post("/api/login", function(req, res) {
     });
 });
 
+// SAVE QUIZ ATTEMPT
+
 app.post("/api/quiz-attempt", function(req, res) {
     const userId = req.body.userId;
     const category = req.body.category;
+    const difficulty = req.body.difficulty || null;
     const score = req.body.score;
     const totalQuestions = req.body.totalQuestions;
 
+    const allowedCategories = [
+        "math",
+        "programming",
+        "ds",
+        "gk"
+    ];
+
+    const allowedDifficulties = [
+        "Basic",
+        "Medium",
+        "Advanced"
+    ];
+
     if (
-        !userId ||
-        !category ||
+        !Number.isInteger(userId) ||
+        userId <= 0 ||
+        !allowedCategories.includes(category) ||
+        (
+            difficulty !== null &&
+            !allowedDifficulties.includes(difficulty)
+        ) ||
         score === undefined ||
-        !Number.isFinite(score) ||
+        !Number.isInteger(score) ||
         !Number.isInteger(totalQuestions) ||
         totalQuestions <= 0 ||
         score < 0 ||
@@ -289,13 +362,25 @@ app.post("/api/quiz-attempt", function(req, res) {
 
     const sql = `
         INSERT INTO quiz_attempts
-        (user_id, category, score, total_questions)
-        VALUES (?, ?, ?, ?)
+        (
+            user_id,
+            category,
+            difficulty,
+            score,
+            total_questions
+        )
+        VALUES (?, ?, ?, ?, ?)
     `;
 
     queryDatabase(
         sql,
-        [userId, category, score, totalQuestions],
+        [
+            userId,
+            category,
+            difficulty,
+            score,
+            totalQuestions
+        ],
         function(error) {
             if (error) {
                 return databaseError(
@@ -312,18 +397,55 @@ app.post("/api/quiz-attempt", function(req, res) {
     );
 });
 
+// LEADERBOARD
+
 app.get("/api/leaderboard", function(req, res) {
     const sql = `
         SELECT
-            u.id,
-            u.name,
-            MAX(qa.score) AS score,
-            MAX(qa.total_questions) AS total_questions
-        FROM users u
-        INNER JOIN quiz_attempts qa
-            ON u.id = qa.user_id
-        GROUP BY u.id, u.name
-        ORDER BY score DESC
+            id,
+            name,
+            category,
+            difficulty,
+            score,
+            total_questions,
+            ROUND(
+                (score / total_questions) * 100
+            ) AS percentage
+        FROM (
+            SELECT
+                u.id,
+                u.name,
+                qa.category,
+                qa.difficulty,
+                qa.score,
+                qa.total_questions,
+                qa.attempted_at,
+                qa.id AS attempt_id,
+
+                ROW_NUMBER() OVER (
+                    PARTITION BY
+                        u.id,
+                        qa.category,
+                        qa.difficulty
+                    ORDER BY
+                        (qa.score / qa.total_questions) DESC,
+                        qa.score DESC,
+                        qa.attempted_at DESC,
+                        qa.id DESC
+                ) AS attempt_rank
+
+            FROM users u
+
+            INNER JOIN quiz_attempts qa
+                ON u.id = qa.user_id
+        ) AS ranked_attempts
+
+        WHERE attempt_rank = 1
+
+        ORDER BY
+            percentage DESC,
+            score DESC
+
         LIMIT 10
     `;
 
@@ -340,19 +462,19 @@ app.get("/api/leaderboard", function(req, res) {
             return {
                 id: row.id,
                 name: row.name,
+                category: row.category,
+                difficulty: row.difficulty || "Not recorded",
                 score: row.score,
                 total: row.total_questions,
-                percentage: row.total_questions
-                    ? Math.round(
-                        (row.score / row.total_questions) * 100
-                    )
-                    : 0
+                percentage: Number(row.percentage)
             };
         });
 
         res.json(leaderboard);
     });
 });
+
+// DATABASE HEALTH CHECK
 
 app.get("/api/health", function(req, res) {
     if (!db) {
@@ -379,6 +501,8 @@ app.get("/api/health", function(req, res) {
     });
 });
 
+// START SERVER
+
 app.listen(PORT, "0.0.0.0", function() {
     console.log("QuizNova server running on port " + PORT);
 
@@ -388,4 +512,3 @@ app.listen(PORT, "0.0.0.0", function() {
         );
     }
 });
-
