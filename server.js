@@ -1,6 +1,7 @@
 
 const express = require("express");
 const path = require("path");
+const fs = require("fs");
 const mysql = require("mysql2");
 const bcrypt = require("bcryptjs");
 require("dotenv").config();
@@ -15,7 +16,7 @@ const requiredEnv = [
     "DB_HOST",
     "DB_USER",
     "DB_PASSWORD",
-    "DB_NAME"
+    "DB_NAME", "DB_PORT", "DB_SSL_CA"
 ];
 
 const missingEnv = requiredEnv.filter(function(key) {
@@ -33,13 +34,21 @@ if (missingEnv.length > 0) {
 } else {
     db = mysql.createPool({
         host: process.env.DB_HOST,
+        port: Number(process.env.DB_PORT),
         user: process.env.DB_USER,
         password: process.env.DB_PASSWORD,
         database: process.env.DB_NAME,
+        ssl: {
+            ca: fs.readFileSync(
+                path.resolve(__dirname, process.env.DB_SSL_CA),
+                "utf8"
+            ),
+            rejectUnauthorized: true
+        },
         waitForConnections: true,
         connectionLimit: 10,
         queueLimit: 0,
-        connectTimeout: 10000,
+        connectTimeout: 20000,
         enableKeepAlive: true
     });
 
